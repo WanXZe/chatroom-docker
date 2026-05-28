@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聊天室 - 登录/注册</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #1a2a3a, #0f1a24);
+            color: #eef4ff;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            width: 400px;
+            background: rgba(22, 34, 48, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(72, 120, 184, 0.3);
+            border-radius: 16px;
+            padding: 32px;
+        }
+        h2 {
+            margin-bottom: 16px;
+            border-left: 4px solid #3b82f6;
+            padding-left: 12px;
+        }
+        input {
+            display: block;
+            width: 100%;
+            margin: 10px 0;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid #2d4a6e;
+            background: #1e2f3c;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+            transition: border .2s;
+        }
+        input:focus { border-color: #3b82f6; }
+        button {
+            display: block;
+            width: 100%;
+            margin: 10px 0;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: #3b82f6;
+            color: #fff;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: .2s;
+        }
+        button:hover { background: #2563eb; }
+        hr { margin: 24px 0; border-color: rgba(72,120,184,0.2); }
+        .msg { margin-top: 16px; font-size: 14px; padding: 8px; border-radius: 8px; }
+        .msg.error { color: #fca5a5; background: rgba(239,68,68,0.15); }
+        .msg.success { color: #86efac; background: rgba(34,197,94,0.15); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>🔐 登录</h2>
+    <input type="text" id="login_user" placeholder="用户名" autocomplete="off">
+    <input type="password" id="login_pass" placeholder="密码">
+    <button onclick="doLogin()">登录</button>
+
+    <hr>
+
+    <h2>📝 注册</h2>
+    <input type="text" id="reg_user" placeholder="用户名" autocomplete="off">
+    <input type="password" id="reg_pass" placeholder="密码">
+    <input type="password" id="reg_pass2" placeholder="确认密码">
+    <button onclick="doRegister()">注册</button>
+
+    <div id="msg"></div>
+</div>
+
+<script>
+function showMsg(text, ok) {
+    const el = document.getElementById('msg');
+    el.textContent = text;
+    el.className = 'msg ' + (ok ? 'success' : 'error');
+    setTimeout(() => { el.textContent = ''; el.className = 'msg'; }, 3000);
+}
+
+async function doLogin() {
+    const u = document.getElementById('login_user').value.trim();
+    const p = document.getElementById('login_pass').value;
+    if (!u || !p) return showMsg('请填写用户名和密码', false);
+    try {
+        const r = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `username=${encodeURIComponent(u)}&password=${encodeURIComponent(p)}`
+        });
+        const d = await r.json();
+        if (d.code === 0) {
+            showMsg('登录成功！', true);
+            setTimeout(() => location.href = '/chat', 300);
+        } else {
+            showMsg(d.msg || '登录失败', false);
+        }
+    } catch(e) {
+        showMsg('网络错误', false);
+    }
+}
+
+async function doRegister() {
+    const u = document.getElementById('reg_user').value.trim();
+    const p = document.getElementById('reg_pass').value;
+    const p2 = document.getElementById('reg_pass2').value;
+    if (!u || !p) return showMsg('请填写用户名和密码', false);
+    if (p !== p2) return showMsg('两次密码不一致', false);
+    try {
+        const r = await fetch('/api/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `register_username=${encodeURIComponent(u)}&register_password=${encodeURIComponent(p)}&register_confirm_password=${encodeURIComponent(p2)}`
+        });
+        const d = await r.json();
+        if (d.code === 0) {
+            showMsg('注册成功！', true);
+            setTimeout(() => location.href = '/chat', 300);
+        } else {
+            showMsg(d.msg || '注册失败', false);
+        }
+    } catch(e) {
+        showMsg('网络错误', false);
+    }
+}
+</script>
+</body>
+</html>

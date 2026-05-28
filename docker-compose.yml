@@ -1,0 +1,24 @@
+version: "3.8"
+
+services:
+  chatroom:
+    build: .
+    container_name: chatroom
+    ports:
+      - "5000:5000"   # Flask (页面 + API)
+      - "5001:5001"   # Go WebSocket
+    volumes:
+      # 持久化密钥（避免重启后密钥变化导致旧 JWT 失效）
+      - chatroom_secret:/app/secretKey.txt
+      # 持久化用户数据
+      - chatroom_users:/app/userDict.json
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  chatroom_secret:
+  chatroom_users:

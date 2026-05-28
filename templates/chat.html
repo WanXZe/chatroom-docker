@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能聊天室 · Python 工坊</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            height: 100vh; width: 100vw; overflow: hidden;
+            font-family: 'Segoe UI', 'Inter', system-ui, monospace;
+            background: linear-gradient(145deg, #1a2a3a 0%, #0f1a24 100%);
+            color: #eef4ff;
+        }
+        .dashboard { display: flex; width: 100%; height: 100%; }
+        .chat-area {
+            flex: 1; width: 50%;
+            background: rgba(22,34,48,0.65);
+            backdrop-filter: blur(8px);
+            border-right: 1px solid rgba(72,120,184,0.3);
+            display: flex; flex-direction: column;
+            z-index: 1;
+        }
+        .right-panel {
+            width: 50%; display: flex; flex-direction: column;
+            background: rgba(15,25,35,0.6);
+        }
+        .code-editor {
+            flex: 1; display: flex; flex-direction: column;
+            border-bottom: 1px solid rgba(72,120,184,0.4);
+            padding: 0.75rem; gap: 0.5rem;
+            background: rgba(10,18,26,0.7);
+        }
+        .code-editor-header {
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .code-output {
+            flex: 1; display: flex; flex-direction: column;
+            padding: 0.75rem; gap: 0.5rem;
+            background: rgba(0,0,0,0.3);
+        }
+        .section-header {
+            display: flex; align-items: center; gap: 0.5rem;
+            font-weight: 600; color: #b9e2ff;
+            border-left: 4px solid #3b82f6;
+            padding-left: 0.75rem; font-size: 0.95rem;
+        }
+        .messages-container {
+            flex: 1; overflow-y: auto;
+            padding: 0.75rem 1rem;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .messages-container::-webkit-scrollbar,
+        textarea::-webkit-scrollbar,
+        .output-content::-webkit-scrollbar { width: 5px; }
+        .messages-container::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 10px; }
+        .message { display: flex; flex-direction: column; max-width: 85%; animation: fadeIn .2s; }
+        .message.own { align-self: flex-end; }
+        .message.other { align-self: flex-start; }
+        .message.system { align-self: center; max-width: 90%; }
+        .bubble {
+            padding: 7px 12px; border-radius: 18px;
+            word-wrap: break-word; font-size: 0.88rem; line-height: 1.35;
+        }
+        .own .bubble { background: linear-gradient(135deg,#3b82f6,#2563eb); color:#fff; border-bottom-right-radius:6px; }
+        .other .bubble { background: rgba(45,65,85,0.85); color:#f0f6ff; border-bottom-left-radius:6px; }
+        .system .bubble { background: rgba(59,130,246,0.18); font-size:0.78rem; padding:5px 12px; border-radius:12px; }
+        .message-time { font-size:0.6rem; color:#8aaec0; margin:3px 8px 0; }
+        .own .message-time { text-align:right; }
+        .chat-input-area {
+            padding:0.75rem; background:rgba(0,0,0,0.3);
+            border-top:1px solid rgba(59,130,246,0.3);
+            display:flex; gap:8px; align-items:center;
+        }
+        .chat-input-area input {
+            flex:1; background:#1e2f3c; border:1px solid #2d4a6e;
+            padding:10px 14px; border-radius:30px; color:#fff;
+            font-size:0.88rem; outline:none; transition:.2s;
+        }
+        .chat-input-area input:focus { border-color:#3b82f6; }
+        .chat-input-area button {
+            background:#3b82f6; border:none; padding:8px 16px;
+            border-radius:30px; font-weight:bold; color:white;
+            cursor:pointer; transition:.2s; font-size:0.82rem;
+        }
+        .chat-input-area button:hover { background:#2563eb; }
+        .code-textarea {
+            flex:1; background:#0e1a24; border:1px solid #2d5a7a;
+            border-radius:14px; padding:12px; color:#cbd5e6;
+            font-family:'Fira Code','Cascadia Code',monospace;
+            font-size:12.5px; line-height:1.5; resize:none; outline:none;
+            tab-size:4;
+        }
+        .code-textarea:focus { border-color:#3b82f6; box-shadow:0 0 0 2px rgba(59,130,246,0.15); }
+        .btn-row { display:flex; gap:8px; align-self:flex-end; }
+        .run-btn {
+            background:#10b981; border:none;
+            padding:7px 16px; border-radius:30px; font-weight:bold;
+            color:white; cursor:pointer; font-size:0.82rem; transition:.2s;
+        }
+        .run-btn:hover { background:#059669; }
+        .run-btn.spinning { opacity:0.7; pointer-events:none; }
+        .sync-indicator {
+            font-size:0.65rem; padding:2px 8px; border-radius:10px;
+            transition:all .3s;
+        }
+        .sync-indicator.idle { background:#1e3a5f; color:#8aaec0; }
+        .sync-indicator.typing { background:#3b82f6; color:#fff; animation:pulse 1.2s infinite; }
+        .output-content {
+            flex:1; background:#07121c; border-radius:14px;
+            padding:12px; font-family:monospace; font-size:12.5px;
+            overflow-y:auto; white-space:pre-wrap;
+            border:1px solid #2c4c6e; color:#c9e2f5;
+            transition: background .2s;
+        }
+        .output-content.running { background:#071a14; border-color:#10b981; }
+        .output-content.error { border-color:#ef4444; }
+        .status-badge {
+            font-size:0.7rem; padding:4px 10px; border-radius:20px;
+        }
+        .status-badge.online { background:#065f46; color:#6ee7b7; }
+        .status-badge.offline { background:#7f1d1d; color:#fca5a5; }
+        .remote-typing {
+            font-size:0.68rem; color:#fbbf24; padding:2px 8px;
+            opacity:0; transition:opacity .3s;
+        }
+        .remote-typing.show { opacity:1; }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+        @media (max-width:700px) {
+            .dashboard { flex-direction:column; }
+            .chat-area,.right-panel { width:100%; height:50%; }
+            .code-editor,.code-output { height:auto; flex:0.5; }
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <!-- 左侧：聊天室 -->
+    <div class="chat-area">
+        <div style="padding:0.6rem 1rem; display:flex; align-items:baseline; justify-content:space-between;">
+            <div class="section-header">
+                💬 聊天 — <span id="currentUser" style="color:#fbbf24;margin-left:4px;"></span>
+                <span id="remoteTyping" class="remote-typing">✏️ 有人正在编辑代码...</span>
+            </div>
+            <span class="status-badge offline" id="connStatus">⚫ 未连接</span>
+        </div>
+        <div class="messages-container" id="msgContainer">
+            <div class="message system"><div class="bubble">👋 连接 WebSocket 中...</div></div>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="chatInput" placeholder="输入消息..." autocomplete="off" maxlength="500">
+            <button id="sendBtn">📨 发送</button>
+        </div>
+    </div>
+
+    <!-- 右侧：代码编辑器 + 输出区 -->
+    <div class="right-panel">
+        <div class="code-editor">
+            <div class="code-editor-header">
+                <div class="section-header">🐍 Python 代码区</div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="sync-indicator idle" id="syncBadge">仅自己</span>
+                    <span style="font-size:0.65rem;color:#8aaec0;">Ctrl+Enter</span>
+                </div>
+            </div>
+            <textarea id="pythonCode" class="code-textarea" spellcheck="false"
+                      placeholder="# 在这里写 Python 代码...">print("Hello, 智能聊天室!")
+import sys
+print(f"Python {sys.version}")</textarea>
+            <div class="btn-row">
+                <button id="runCodeBtn" class="run-btn">▶ 运行 (Ctrl+Enter)</button>
+            </div>
+        </div>
+        <div class="code-output">
+            <div class="section-header">
+                📟 运行结果
+                <span style="font-size:0.6rem;margin-left:auto;color:#8aaec0;" id="execTime"></span>
+            </div>
+            <div id="outputArea" class="output-content">⚙️ 等待执行…<br>📡 代码将通过 WebSocket 发送到 Go 服务器执行<br>🔄 多人同时在线时可实时同步编辑</div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    // ==================== Config ====================
+    const WS_URL = `ws://${location.hostname}:5001/api/websocket`;
+    let ws = null;
+    let currentUser = '';
+    let lastCodeContent = '';
+
+    // 从 JWT token 读取用户名
+    const tokenCookie = document.cookie.split('; ').find(r => r.startsWith('token='));
+    if (tokenCookie) {
+        const token = tokenCookie.split('=')[1];
+        try { currentUser = JSON.parse(atob(token.split('.')[1])).userID; } catch(e) {}
+    }
+    document.getElementById('currentUser').textContent = currentUser || '?';
+
+    // ==================== DOM ====================
+    const msgContainer = document.getElementById('msgContainer');
+    const chatInput = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const connBadge = document.getElementById('connStatus');
+    const outputDiv = document.getElementById('outputArea');
+    const pythonCode = document.getElementById('pythonCode');
+    const runBtn = document.getElementById('runCodeBtn');
+    const syncBadge = document.getElementById('syncBadge');
+    const execTime = document.getElementById('execTime');
+    const remoteTyping = document.getElementById('remoteTyping');
+
+    lastCodeContent = pythonCode.value;
+
+    // ==================== Helpers ====================
+    function getTime() {
+        const d = new Date();
+        return `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}:${d.getSeconds().toString().padStart(2,'0')}`;
+    }
+
+    function addMessage(text, type, user) {
+        const div = document.createElement('div');
+        const isOwn = user === currentUser;
+        div.className = 'message ' + (type === 'system' ? 'system' : (isOwn ? 'own' : 'other'));
+        const sender = type === 'system' ? '系统' : (user || '?');
+        div.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>
+                         <div class="message-time">${sender} · ${getTime()}</div>`;
+        msgContainer.appendChild(div);
+        msgContainer.scrollTop = msgContainer.scrollHeight;
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m]);
+    }
+
+    // ==================== WebSocket ====================
+    function connectWS() {
+        connBadge.textContent = '🟡 连接中...';
+        connBadge.className = 'status-badge';
+        ws = new WebSocket(WS_URL);
+
+        ws.onopen = () => {
+            connBadge.textContent = '🟢 已连接';
+            connBadge.className = 'status-badge online';
+            addMessage('✅ WebSocket 已连接 — 代码编辑实时同步就绪', 'system');
+            // 同步当前代码给新上线的其他人
+            syncCode();
+        };
+
+        ws.onmessage = (e) => {
+            try {
+                const data = JSON.parse(e.data);
+                switch (data.type) {
+                    case 'system':
+                        addMessage(data.msg, 'system');
+                        break;
+
+                    case 'chat':
+                        addMessage(data.msg, 'chat', data.user);
+                        break;
+
+                    case 'code_sync':
+                        // 别人在编辑代码 → 实时更新编辑器
+                        if (data.user !== currentUser && data.code !== undefined) {
+                            pythonCode.value = data.code;
+                            lastCodeContent = data.code;
+                            showRemoteTyping();
+                        }
+                        break;
+
+                    case 'code_result':
+                        // Python 执行结果
+                        outputDiv.className = 'output-content';
+                        outputDiv.textContent = data.output || '(无输出)';
+                        execTime.textContent = new Date().toLocaleTimeString();
+                        runBtn.textContent = '▶ 运行 (Ctrl+Enter)';
+                        runBtn.classList.remove('spinning');
+                        break;
+                }
+            } catch {
+                // 非 JSON 消息，按普通聊天显示
+                addMessage(e.data, 'chat', '?');
+            }
+        };
+
+        ws.onclose = (e) => {
+            connBadge.textContent = '🔴 断开';
+            connBadge.className = 'status-badge offline';
+            addMessage(`⚠️ 连接断开，3秒后重连...`, 'system');
+            setTimeout(connectWS, 3000);
+        };
+
+        ws.onerror = () => {
+            addMessage('❌ WebSocket 连接失败', 'system');
+        };
+    }
+
+    connectWS();
+
+    // ==================== 聊天 ====================
+    sendBtn.addEventListener('click', sendMsg);
+    chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendMsg(); });
+
+    function sendMsg() {
+        const text = chatInput.value.trim();
+        if (!text) return;
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(text);
+            chatInput.value = '';
+        } else {
+            addMessage('⛔ 未连接到服务器', 'system');
+        }
+    }
+
+    // ==================== 实时代码同步 ====================
+    let syncTimer = null;
+    let remoteTimer = null;
+
+    pythonCode.addEventListener('input', () => {
+        const code = pythonCode.value;
+        if (code === lastCodeContent) return;
+        lastCodeContent = code;
+
+        // 显示同步状态
+        syncBadge.textContent = '同步中...';
+        syncBadge.className = 'sync-indicator typing';
+
+        // 防抖：300ms 内不再输入才发送
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => {
+            syncCode();
+            syncBadge.textContent = '已同步';
+            syncBadge.className = 'sync-indicator idle';
+        }, 300);
+    });
+
+    function syncCode() {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        ws.send(JSON.stringify({
+            type: 'code_sync',
+            code: pythonCode.value
+        }));
+    }
+
+    function showRemoteTyping() {
+        remoteTyping.classList.add('show');
+        clearTimeout(remoteTimer);
+        remoteTimer = setTimeout(() => {
+            remoteTyping.classList.remove('show');
+        }, 2000);
+    }
+
+    // ==================== 运行 Python 代码 ====================
+    runBtn.addEventListener('click', runPython);
+    pythonCode.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            runPython();
+        }
+    });
+
+    function runPython() {
+        const code = pythonCode.value.trim();
+        if (!code) return;
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            outputDiv.textContent = '❌ WebSocket 未连接，无法执行代码';
+            outputDiv.className = 'output-content error';
+            return;
+        }
+
+        // UI 反馈
+        runBtn.textContent = '⏳ 执行中...';
+        runBtn.classList.add('spinning');
+        outputDiv.textContent = '⏳ 正在执行...';
+        outputDiv.className = 'output-content running';
+        execTime.textContent = '';
+
+        // 发送到 Go 服务器执行
+        ws.send(JSON.stringify({
+            type: 'run_code',
+            code: code
+        }));
+    }
+})();
+</script>
+</body>
+</html>
