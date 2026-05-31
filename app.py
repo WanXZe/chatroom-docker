@@ -32,6 +32,7 @@ def load_secret_key(folder_path):
     return secret
 
 
+
 secretKey = load_secret_key(PATH)
 print(f"[Flask] JWT secret (first 8): {secretKey[:8]}...")
 
