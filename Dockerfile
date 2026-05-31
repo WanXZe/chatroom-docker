@@ -4,7 +4,6 @@
 # 阶段2: Python 运行环境（Flask + Go 二进制）
 # ============================================
 
-
 # --- 阶段 1: Go 编译 ---
 FROM golang:1.22-alpine AS go-builder
 
